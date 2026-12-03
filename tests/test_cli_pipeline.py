@@ -7,7 +7,7 @@ import run_pipeline
 
 def test_run_pipeline_cli_json(tmp_path, monkeypatch, capsys):
     art_dir = tmp_path / "artifacts"
-    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"file:///{(tmp_path / 'mlruns').as_posix()}")
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     rc = run_pipeline.main(["--samples", "150", "--artifacts-dir", str(art_dir), "--json"])
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
