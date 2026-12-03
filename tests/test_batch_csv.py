@@ -23,7 +23,7 @@ def test_predict_csv_scores_uploaded_customers(tmp_path, monkeypatch):
     art_dir = tmp_path / "artifacts"
     df.to_csv(data_path, index=False)
 
-    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"file:///{(tmp_path / 'mlruns').as_posix()}")
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
     train_and_evaluate_models(str(data_path), str(art_dir))
 
     monkeypatch.setattr(app_module, "artifacts_dir", str(art_dir))
