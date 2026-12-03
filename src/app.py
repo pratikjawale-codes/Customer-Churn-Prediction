@@ -1,61 +1,118 @@
+import json
+import logging
 import os
 import sys
+
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, render_template, request
 from waitress import serve
 
-# Add base directory to path
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(base_dir)
+from src.config import ARTIFACTS_DIR, HOST, PORT, REQUIRED_CUSTOMER_COLUMNS
 from src.data_processing import ChurnDataPreprocessor
+from src.explainability import explain_customer_risk, get_retention_strategy
+
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("churn_api")
 
 app = Flask(__name__)
 
-# Paths to trained model and preprocessor artifacts
-artifacts_dir = os.path.join(base_dir, 'artifacts')
-model_path = os.path.join(artifacts_dir, 'best_model.pkl')
-preprocessor_path = os.path.join(artifacts_dir, 'preprocessor.pkl')
+artifacts_dir = str(ARTIFACTS_DIR)
+model_path = os.path.join(artifacts_dir, "best_model.pkl")
+preprocessor_path = os.path.join(artifacts_dir, "preprocessor.pkl")
 
 model = None
 preprocessor = None
+
 
 def load_artifacts():
     global model, preprocessor
     if os.path.exists(model_path) and os.path.exists(preprocessor_path):
         model = joblib.load(model_path)
         preprocessor = ChurnDataPreprocessor.load(preprocessor_path)
-        print("Model and preprocessor successfully loaded into Flask application.")
+        logger.info("Loaded model and preprocessor from %s", artifacts_dir)
     else:
-        print("Warning: Model or preprocessor artifacts not found. Please train model first.")
+        logger.warning("Model or preprocessor artifacts not found in %s", artifacts_dir)
+
 
 @app.before_request
 def initialize():
     if model is None or preprocessor is None:
         load_artifacts()
 
-@app.route('/health', methods=['GET'])
+
+@app.route("/health", methods=["GET"])
 def health():
     status = "healthy" if (model is not None and preprocessor is not None) else "uninitialized"
-    return jsonify({
-        "status": status,
-        "service": "AI-Based Telecom Customer Churn Prediction API",
-        "version": "1.0.0"
-    })
+    return jsonify(
+        {
+            "status": status,
+            "service": "AI-Based Telecom Customer Churn Prediction API",
+            "version": "1.0.0",
+        }
+    )
 
 
-@app.route('/', methods=['GET'])
+@app.route("/favicon.ico", methods=["GET"])
+def favicon():
+    return ("", 204)
+
+
+@app.route("/metrics", methods=["GET"])
+def metrics():
+    metrics_file = os.path.join(artifacts_dir, "model_metrics.json")
+    if not os.path.exists(metrics_file):
+        return jsonify({"error": "Model metrics not found. Run training pipeline first."}), 404
+    with open(metrics_file, "r", encoding="utf-8") as f:
+        return jsonify(json.load(f))
+
+
+@app.route("/", methods=["GET"])
 def index():
-    return render_template('index.html')
+    return render_template("index.html")
 
 
-@app.route('/predict', methods=['POST'])
+def _score_records(data: list[dict]) -> list[dict]:
+    input_df = pd.DataFrame(data)
+    X_transformed = preprocessor.transform(input_df)
+    predictions = model.predict(X_transformed)
+    probabilities = model.predict_proba(X_transformed)[:, 1]
+
+    results = []
+    for i, (pred, proba) in enumerate(zip(predictions, probabilities)):
+        prob_val = float(proba)
+        risk_level = (
+            "High Risk"
+            if prob_val > 0.65
+            else ("Medium Risk" if prob_val > 0.40 else "Low Risk")
+        )
+        record = data[i]
+        cust_id = record.get("customerID") or f"CUST-REQ-{i + 1}"
+        results.append(
+            {
+                "customerID": cust_id,
+                "churn_prediction": "Yes" if pred == 1 else "No",
+                "churn_probability": round(prob_val, 4),
+                "risk_level": risk_level,
+                "top_risk_factors": explain_customer_risk(record, prob_val),
+                "recommended_action": get_retention_strategy(risk_level, record),
+            }
+        )
+    return results
+
+
+@app.route("/predict", methods=["POST"])
 def predict():
     if model is None or preprocessor is None:
         load_artifacts()
         if model is None or preprocessor is None:
             return jsonify({"error": "Model artifacts not loaded. Train the model first."}), 500
-            
+
     data = request.get_json(silent=True)
     if isinstance(data, dict):
         data = [data]
@@ -64,62 +121,69 @@ def predict():
     if any(not isinstance(record, dict) for record in data):
         return jsonify({"error": "Every prediction input must be a customer object."}), 400
 
-    required_columns = {
-        'gender', 'SeniorCitizen', 'Partner', 'Dependents', 'tenure',
-        'PhoneService', 'MultipleLines', 'InternetService', 'OnlineSecurity',
-        'OnlineBackup', 'DeviceProtection', 'TechSupport', 'StreamingTV',
-        'StreamingMovies', 'Contract', 'PaperlessBilling', 'PaymentMethod',
-        'MonthlyCharges', 'TotalCharges',
-    }
-    missing_by_record = [
-        sorted(required_columns - record.keys())
-        for record in data
-    ]
+    required_columns = set(REQUIRED_CUSTOMER_COLUMNS)
+    missing_by_record = [sorted(required_columns - record.keys()) for record in data]
     if any(missing_by_record):
-        return jsonify({
-            "error": "Each customer must include all required fields.",
-            "missing_fields": sorted(set().union(*map(set, missing_by_record))),
-        }), 400
+        return (
+            jsonify(
+                {
+                    "error": "Each customer must include all required fields.",
+                    "missing_fields": sorted(set().union(*map(set, missing_by_record))),
+                }
+            ),
+            400,
+        )
 
-    input_df = pd.DataFrame(data)
     try:
-        X_transformed = preprocessor.transform(input_df)
-        predictions = model.predict(X_transformed)
-        probabilities = model.predict_proba(X_transformed)[:, 1]
+        results = _score_records(data)
     except (TypeError, ValueError) as error:
         return jsonify({"error": f"Invalid customer input: {error}"}), 400
 
-    results = []
-    for i, (pred, proba) in enumerate(zip(predictions, probabilities)):
-        risk_level = (
-            "High Risk" if proba > 0.65
-            else ("Medium Risk" if proba > 0.40 else "Low Risk")
-        )
-        retention_offer = (
-            "Offer 20% Discount + Free Tech Support" if risk_level == "High Risk"
-            else (
-                "Offer 1-Year Contract Upgrade with 10% Discount"
-                if risk_level == "Medium Risk"
-                else "Standard Customer Maintenance"
-            )
-        )
+    return jsonify(
+        {
+            "status": "success",
+            "predictions_count": len(results),
+            "predictions": results,
+        }
+    )
 
-        cust_id = input_df.iloc[i].get('customerID', f'CUST-REQ-{i+1}')
-        results.append({
-            "customerID": cust_id,
-            "churn_prediction": "Yes" if pred == 1 else "No",
-            "churn_probability": round(float(proba), 4),
-            "risk_level": risk_level,
-            "recommended_action": retention_offer,
-        })
 
-    return jsonify({
-        "status": "success",
-        "predictions_count": len(results),
-        "predictions": results,
-    })
+@app.route("/predict-csv", methods=["POST"])
+def predict_csv():
+    if model is None or preprocessor is None:
+        load_artifacts()
+        if model is None or preprocessor is None:
+            return jsonify({"error": "Model artifacts not loaded. Train the model first."}), 500
 
-if __name__ == '__main__':
+    if "file" not in request.files:
+        return jsonify({"error": "Upload a CSV file under form field 'file'."}), 400
+
+    try:
+        df = pd.read_csv(request.files["file"]).head(500)
+    except Exception as exc:
+        return jsonify({"error": f"Could not parse CSV: {exc}"}), 400
+
+    if df.empty:
+        return jsonify({"error": "Uploaded CSV has no rows."}), 400
+
+    missing = sorted(set(REQUIRED_CUSTOMER_COLUMNS) - set(df.columns))
+    if missing:
+        return jsonify({"error": "CSV missing required columns.", "missing_fields": missing}), 400
+
+    try:
+        results = _score_records(df.to_dict(orient="records"))
+    except (TypeError, ValueError) as error:
+        return jsonify({"error": f"Invalid CSV data: {error}"}), 400
+
+    return jsonify(
+        {
+            "status": "success",
+            "predictions_count": len(results),
+            "predictions": results,
+        }
+    )
+
+
+if __name__ == "__main__":
     load_artifacts()
-    port = int(os.environ.get('PORT', 5000))
-    serve(app, host='0.0.0.0', port=port)
+    serve(app, host=HOST, port=PORT)
