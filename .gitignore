@@ -4,10 +4,11 @@ __pycache__/
 build/
 dist/
 wheels/
-*.egg-info
+*.egg-info/
 
-# Virtual environments
-.venv
+# Virtual environments & env files
+.venv/
+.env
 
 # Generated data, models, and experiment outputs
 artifacts/
@@ -19,6 +20,9 @@ mlflow.db-wal
 mlruns/
 mlartifacts/
 
-# Test and tool caches
+# Test and coverage caches
 .pytest_cache/
 .ruff_cache/
+.coverage
+coverage.xml
+.DS_Store
