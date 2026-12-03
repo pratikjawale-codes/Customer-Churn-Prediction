@@ -27,10 +27,8 @@ from src.explainability import extract_top_features
 def train_and_evaluate_models(data_path, artifacts_dir):
     os.makedirs(artifacts_dir, exist_ok=True)
 
-    tracking_uri = os.environ.get(
-        "MLFLOW_TRACKING_URI",
-        f"file:///{os.path.join(os.path.abspath(artifacts_dir), 'mlruns').replace(os.sep, '/')}",
-    )
+    mlflow_db = os.path.join(os.path.abspath(artifacts_dir), "mlflow.db").replace(os.sep, "/")
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{mlflow_db}")
     mlflow.set_tracking_uri(tracking_uri)
 
     print("--- Step 1: Loading Data ---")
