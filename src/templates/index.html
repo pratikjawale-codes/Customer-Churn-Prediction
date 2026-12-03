@@ -160,6 +160,7 @@
             <span id="probability-bar"></span>
           </div>
           <p class="prediction-copy" id="prediction-copy"></p>
+          <div id="risk-drivers" class="risk-drivers"></div>
           <div class="recommendation">
             <span class="recommendation-icon" aria-hidden="true">✦</span>
             <div>
@@ -176,9 +177,33 @@
       </aside>
     </section>
 
+    <section class="telemetry-section" aria-label="Model telemetry and batch scoring">
+      <div class="telemetry-card">
+        <p class="eyebrow">MODEL BENCHMARKS &amp; DRIVERS</p>
+        <div id="telemetry-summary" class="telemetry-grid">
+          <div class="tele-stat"><small>Best model</small><strong id="tele-model">—</strong></div>
+          <div class="tele-stat"><small>Test ROC-AUC</small><strong id="tele-auc">—</strong></div>
+          <div class="tele-stat"><small>Test Accuracy</small><strong id="tele-acc">—</strong></div>
+          <div class="tele-stat"><small>Test F1</small><strong id="tele-f1">—</strong></div>
+        </div>
+        <div id="top-features-list" class="risk-drivers"></div>
+      </div>
+
+      <div class="telemetry-card">
+        <p class="eyebrow">BATCH CSV SCORING</p>
+        <p class="batch-copy">Upload a customer CSV with the 19 required profile columns to score up to 500 records at once.</p>
+        <div class="batch-controls">
+          <input id="csv-file" type="file" accept=".csv">
+          <button type="button" id="batch-score-btn"><span>Score CSV</span><span aria-hidden="true">↗</span></button>
+          <button type="button" id="batch-export-btn" hidden><span>Download CSV</span></button>
+        </div>
+        <p id="batch-status" class="batch-copy" style="margin-top:10px"></p>
+      </div>
+    </section>
+
     <footer class="page-footer">
-      <span>PEARL · CUSTOMER CHURN PREDICTION</span>
-      <span>A decision-support signal, not a certainty.</span>
+      <span>PEARL · CUSTOMER CHURN PREDICTION · BY PRATIK JAWALE</span>
+      <span>MIT LICENSE · SYNTHETIC DECISION-SUPPORT SIGNAL</span>
     </footer>
   </main>
 </body>
