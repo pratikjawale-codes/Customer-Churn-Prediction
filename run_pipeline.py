@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -35,11 +36,13 @@ def main(argv=None):
         print(f"Data generated successfully: {data_file} ({len(df)} rows)")
         print("\n[2/3] Executing Model Training, Hyperparameter Tuning & Evaluation...")
 
-    best_model, results = train_and_evaluate_models(data_file, artifacts_dir)
-
     if args.json:
+        with contextlib.redirect_stdout(sys.stderr):
+            best_model, results = train_and_evaluate_models(data_file, artifacts_dir)
         print(json.dumps({"best_model": best_model, **results}, indent=2))
         return 0
+
+    best_model, results = train_and_evaluate_models(data_file, artifacts_dir)
 
     print("\n[3/3] Pipeline Execution Summary:")
     print("-" * 50)
