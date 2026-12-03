@@ -1,63 +1,78 @@
-# Telecom Customer Churn Prediction
+<div align="center">
 
-A demonstration project that generates synthetic telecom customer data, trains and compares churn classifiers, and serves predictions through a Flask API and a pearl-inspired web interface.
+# 🦪 Pearl — Telecom Customer Churn Intelligence
 
-> **Data note:** The included generator creates synthetic records and synthetic churn labels. This is not a production-validated model, and the example retention actions and predictions are not evidence of real-world accuracy, revenue, or churn reduction.
+**Leak-Free 5-Model Churn Pipeline, Per-Customer Explainability &amp; Batch CSV Studio**
 
-## Project flow
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-3.0%2B-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.4%2B-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)](https://scikit-learn.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-527661?style=for-the-badge)](LICENSE)
 
-1. Generate reproducible synthetic customer records.
-2. Split into training, validation, and untouched test sets before fitting preprocessing.
-3. Fit preprocessing on training data, tune selected models with cross-validation, and choose the model by validation ROC-AUC.
-4. Refit the selected model and preprocessor on training plus validation data; report final metrics once on the test set.
-5. Save model, preprocessor, and metrics under `artifacts/`, then serve `/` and `/predict`.
+*Generate reproducible telecom customer profiles, benchmark 5 ML models with MLflow tracking, inspect per-customer risk drivers, and serve real-time &amp; batch CSV predictions through a Pearl-inspired web UI.*
 
-## Run locally
+</div>
 
-Requires Python 3.11 or newer.
+---
 
-```bash
-python -m venv .venv
-# Windows PowerShell:
-.\.venv\Scripts\Activate.ps1
-# Windows Command Prompt:
-# .venv\Scripts\activate.bat
-# macOS/Linux:
-# source .venv/bin/activate
-python -m pip install -r requirements.txt
-python run_pipeline.py
-python src/app.py
+> **Data note:** `data/generate_data.py` creates synthetic telecom records and churn labels for portfolio and engineering demonstration. Predictions and retention offers are not evidence of production billing accuracy.
+
+---
+
+## ✨ Key Features
+
+- **Leak-Free 60/20/20 Split**: Splits into train, validation, and untouched test sets *before* fitting preprocessing.
+- **5-Model Benchmark + Tuning**: Compares **Logistic Regression**, **Random Forest** (`GridSearchCV`), **XGBoost** (`GridSearchCV`), **LightGBM**, and **CatBoost** with MLflow tracking (`artifacts/mlruns`).
+- **Engineered Domain Features**: Computes `tenure_group`, `charge_per_month_ratio`, `avg_monthly_spend`, `total_services_count`, `has_long_term_contract`, and `is_auto_pay`.
+- **Explainability & Tailored Retention**: Returns global feature importances (`GET /metrics`), per-customer `top_risk_factors`, and profile-aware retention offers.
+- **Batch CSV Scoring**: Upload a CSV via the UI or `POST /predict-csv` and download scored predictions.
+- **Free-Tier Ready**: Includes `gunicorn`, `waitress`, `Dockerfile`, `Procfile`, and `render.yaml`.
+
+---
+
+## 🚀 Quick Start
+
+```powershell
+uv sync --extra test
+uv run python run_pipeline.py
+uv run python src/app.py
 ```
 
-Open `http://localhost:5000` for the prediction page. The pipeline creates the dataset and model artifacts before the page can make predictions.
+Open **`http://127.0.0.1:5000`**.
 
-### API
+### Run Tests
 
-- `GET /health` — model readiness.
-- `POST /predict` — one customer object or a non-empty list of customer objects. Supply the customer/service/billing fields shown in the web form. Returns churn class, estimated probability, risk band, and a suggested action.
-
-Run the test suite with:
-
-```bash
-python -m pytest
+```powershell
+uv run pytest -v
 ```
 
-The Jenkins pipeline runs tests and builds a Docker image; it does not push or deploy the image to a cloud target.
+---
 
-## Docker
+## 🌐 REST API
 
-The image trains the synthetic-data pipeline once during the build; containers then start the API directly on port 5000:
+| Endpoint | Method | Description |
+| :--- | :--- | :--- |
+| `/health` | `GET` | Model readiness check |
+| `/metrics` | `GET` | Validation benchmarks, test metrics &amp; top global features |
+| `/predict` | `POST` | Single or batch JSON customer churn scoring |
+| `/predict-csv` | `POST` | Multipart CSV upload scoring (up to 500 rows) |
 
-```bash
-docker build -t telecom-churn-api .
-docker run --rm -p 5000:5000 telecom-churn-api
-```
+---
 
-## Main files
+## 📚 Documentation
 
-- `data/generate_data.py` — synthetic data generation.
-- `src/data_processing.py` — feature engineering and train-fitted preprocessing.
-- `src/train.py` — model selection, final holdout evaluation, and artifact export.
-- `src/app.py` — Flask web page, health check, and prediction API.
-- `src/templates/` and `src/static/` — responsive pearl-themed interface.
-- `tests/test_pipeline.py` — data, preprocessing, and API tests.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Leak-free ML &amp; serving flow
+- [docs/API.md](docs/API.md) — REST endpoint reference &amp; examples
+- [docs/MODEL_CARD.md](docs/MODEL_CARD.md) — Model families &amp; data notice
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Free-tier deployment on Render &amp; Hugging Face Spaces
+- [docs/TESTING.md](docs/TESTING.md) &amp; [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)
+- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)
+
+---
+
+## 👤 Author
+
+**Pratik Jawale**  
+GitHub: [@pratikjawale-codes](https://github.com/pratikjawale-codes) · Email: [psjawale79@gmail.com](mailto:psjawale79@gmail.com)
+
+Licensed under the [MIT License](LICENSE).
