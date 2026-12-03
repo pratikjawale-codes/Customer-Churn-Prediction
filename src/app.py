@@ -10,7 +10,14 @@ from waitress import serve
 
 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(base_dir)
-from src.config import ARTIFACTS_DIR, HOST, PORT, REQUIRED_CUSTOMER_COLUMNS
+from src.config import (
+    ARTIFACTS_DIR,
+    AUTO_BOOTSTRAP_ARTIFACTS,
+    DATA_DIR,
+    HOST,
+    PORT,
+    REQUIRED_CUSTOMER_COLUMNS,
+)
 from src.data_processing import ChurnDataPreprocessor
 from src.explainability import explain_customer_risk, get_retention_strategy
 
@@ -36,6 +43,18 @@ def load_artifacts():
         model = joblib.load(model_path)
         preprocessor = ChurnDataPreprocessor.load(preprocessor_path)
         logger.info("Loaded model and preprocessor from %s", artifacts_dir)
+    elif AUTO_BOOTSTRAP_ARTIFACTS:
+        logger.info("Auto-bootstrapping synthetic dataset and model artifacts in %s", artifacts_dir)
+        from data.generate_data import generate_telecom_churn_data
+        from src.train import train_and_evaluate_models
+
+        os.makedirs(DATA_DIR, exist_ok=True)
+        data_file = os.path.join(str(DATA_DIR), "telecom_churn_data.csv")
+        if not os.path.exists(data_file):
+            generate_telecom_churn_data(n_samples=1000).to_csv(data_file, index=False)
+        train_and_evaluate_models(data_file, artifacts_dir)
+        model = joblib.load(model_path)
+        preprocessor = ChurnDataPreprocessor.load(preprocessor_path)
     else:
         logger.warning("Model or preprocessor artifacts not found in %s", artifacts_dir)
 
