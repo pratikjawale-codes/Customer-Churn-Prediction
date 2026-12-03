@@ -62,6 +62,9 @@ uv run pytest -v
 ## 📚 Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Leak-free ML &amp; serving flow
+- [docs/FEATURE_ENGINEERING.md](docs/FEATURE_ENGINEERING.md) — Derived features &amp; validation rules
+- [docs/MLFLOW_TRACKING.md](docs/MLFLOW_TRACKING.md) — MLflow SQLite tracking &amp; UI
+- [docs/RETENTION_PLAYBOOK.md](docs/RETENTION_PLAYBOOK.md) — Risk bands &amp; retention actions
 - [docs/API.md](docs/API.md) — REST endpoint reference &amp; examples
 - [docs/MODEL_CARD.md](docs/MODEL_CARD.md) — Model families &amp; data notice
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Free-tier deployment on Render &amp; Hugging Face Spaces
